@@ -962,21 +962,21 @@ const HELP={
 <li>Open Branches or Pull requests for that repo’s activity.</li>
 </ol>`},
  'Workers':{t:'Workers',b:`
-<h3>Ephemeral workers</h3>
-<p>Each terraform plan, apply or destroy can run on a short-lived agent. When the run finishes (success or fail), that agent is torn down.</p>
+<h3>Ephemeral run workers</h3>
+<p>Each terraform plan, apply or destroy can run on a short-lived EC2 instance, Docker container or EKS pod. When the run finishes, that worker is torn down.</p>
 <ol>
-<li>Set up one of Server, Docker or Kubernetes. Only one worker is active at a time.</li>
-<li>A Server worker can be AWS, GCP or Azure — required fields follow the cloud you pick.</li>
-<li>If none is enabled, Terraplan runs terraform on this host — same as Jenkins when master and agent are the same.</li>
+<li>Connect the cloud under Integration first.</li>
+<li>Set up one of EC2, Docker or Kubernetes here. Only one worker profile is active at a time.</li>
+<li>If none is enabled, terraform runs on the Terraplan host from Integration.</li>
 <li>Use Test to prove a worker can come up and then terminate.</li>
 </ol>`},
  'Integration':{t:'Integration',b:`
-<h3>Worker credentials</h3>
-<p>Store the keys Terraplan uses to create ephemeral workers. Copy the required policy JSON, attach it in AWS / Docker / Kubernetes, then paste credentials here.</p>
+<h3>Cloud &amp; Terraplan setup</h3>
+<p>Connect AWS and choose where Terraplan itself runs — EC2, Docker or EKS. Temporary plan/apply workers are configured separately under Workers.</p>
 <ol>
-<li>Copy the IAM policy (AWS), Docker permissions, or ClusterRole JSON.</li>
-<li>Attach it to the IAM user, Docker host, or Kubernetes service account.</li>
-<li>Add the credentials. Workers under Admin → Workers use these profiles.</li>
+<li>Pick AWS (GCP and Azure are coming soon).</li>
+<li>Create IAM user <code>terraplan</code>, attach the setup policy, paste keys, then Connect &amp; provision.</li>
+<li>Under Terraplan setup on AWS, pick EC2, Docker or EKS for hosting the app.</li>
 </ol>`},
  'Users':{t:'Users',b:`
 <h3>Workspace users</h3>
@@ -1499,7 +1499,7 @@ const HERO={
  title:'Variables',sub:'Environments, setup actions and (later) more variable tables — all in one admin place.',
  opts:[{img:'stickers/variables.png',alt:'Password sticker from Flaticon',h:'Start with environments',p:'Add each environment once. Actions let you save commands and run them later with checkboxes or extra input.',acts:[['b1','data-env:add','plus','Add environment']]}],
  ov:{title:'Variables overview',cs:'Environments and saved actions',btn:['Terraform Plan','list','Runs'],metrics:'variables'},
- ex:{img:'stickers/environments.png',alt:'Cloud sticker from Flaticon',h:'Pin AWS per environment',p:'Each environment carries repo, backend and IAM role. No static keys.',go:['Connect Repositories','Connect Repositories']}
+ ex:{img:'stickers/environments.png',alt:'Cloud sticker from Flaticon',h:'Pin AWS per environment',p:'Each environment carries repo, backend and IAM role. Runs use short-lived role credentials.',go:['Connect Repositories','Connect Repositories']}
 },
 'Drift detection':{
  title:'Drift detection',sub:'Scheduled plans that compare real infrastructure with the code.',
@@ -1532,16 +1532,16 @@ const HERO={
  ex:{img:'stickers/approvals.png',alt:'Verification sticker from Flaticon',h:'See the queue of decisions',p:'Pending applies and destroys show up under Approvals.',go:['Approvals','Approvals']}
 },
 'Workers':{
- title:'Workers',sub:'Spin up a cloud VM, Docker container or Kubernetes pod for each terraform run, then tear it down.',
- opts:[{img:'stickers/workers.png',alt:'Workers sticker from Flaticon',h:'Agents, not the control plane',p:'Like Jenkins master and slave: if no worker is enabled, plan/apply/destroy run on this Terraplan host. Enable one worker type to isolate every run.',acts:[['b1','data-ig:setup-server','server','Setup Server']]}],
- ov:{title:'Worker overview',cs:'Only one worker is active at a time',btn:['Terraform Plan','list','Runs'],metrics:'integrations'},
- ex:{img:'stickers/connect-repos.png',alt:'Internet connection sticker from Flaticon',h:'Test before you enable',p:'Test provisions a throwaway worker, runs a health check, then terminates it.',go:['Audit log','Audit log']}
+ title:'Workers',sub:'Short-lived EC2, Docker or EKS workers for each terraform plan or apply — torn down when the run finishes.',
+ opts:[{img:'stickers/workers.png',alt:'Workers sticker from Flaticon',h:'One run, one worker',p:'Enable an EC2, Docker or Kubernetes worker to isolate every plan/apply. If none is enabled, terraform runs on the Terraplan host from Integration.',acts:[['b1','data-ig:setup-server','server','Setup EC2'],['b2','go:Integration','key','Integration']]}],
+ ov:{title:'Worker overview',cs:'Only one worker profile is active at a time',btn:['Terraform Plan','list','Runs'],metrics:'integrations'},
+ ex:{img:'stickers/connect-repos.png',alt:'Internet connection sticker from Flaticon',h:'Test before you enable',p:'Test brings a throwaway worker up, checks terraform, then tears it down.',go:['Audit log','Audit log']}
 },
 'Integration':{
- title:'Integration',sub:'Add AWS, Docker and Kubernetes credentials so Terraplan can create ephemeral workers.',
- opts:[{img:'stickers/connect-repos.png',alt:'Internet connection sticker from Flaticon',h:'Keys first, then workers',p:'Copy the required IAM / Docker / ClusterRole JSON, attach it to the account, then paste credentials here. Setup of VMs and pods lives under Workers.',acts:[['b1','data-ic:add-aws','key','Add AWS credentials'],['b2','go:Workers','server','Workers']]}],
- ov:{title:'Credentials overview',cs:'One profile per cloud or cluster',btn:['Workers','server','Workers'],metrics:'integrations'},
- ex:{img:'stickers/workers.png',alt:'Workers sticker from Flaticon',h:'Then isolate each run',p:'Enable a Server, Docker or Kubernetes worker after credentials are in place.',go:['Workers','Workers']}
+ title:'Integration',sub:'Connect AWS and set up where Terraplan itself runs — on EC2, Docker or EKS.',
+ opts:[{img:'stickers/environments.png',alt:'Cloud sticker from Flaticon',h:'Cloud + Terraplan setup',p:'Connect the account, provision the runner role and state backend, then choose EC2, Docker or EKS to host the Terraplan app.',acts:[['b2','go:Workers','server','Workers'],['b2','go:Environments','layers','Environments']]}],
+ ov:{title:'Setup overview',cs:'Cloud account and Terraplan hosting',btn:['Workers','server','Workers'],metrics:'environments'},
+ ex:{img:'stickers/workers.png',alt:'Workers sticker from Flaticon',h:'Ephemeral runs are separate',p:'Short-lived plan/apply workers are configured under Admin → Workers after the platform is connected.',go:['Workers','Workers']}
 },
 'Connect Repositories':{
  title:'Connect Repositories',sub:'Add remote repository credentials and wire repositories for plan and apply.',
@@ -1860,7 +1860,7 @@ function openEnvModal(row,missing){
  const nameOpts=(isNew?(missing&&missing.length?missing:ENVS):[name]).map(e=>'<option value="'+e+'"'+(e===name?' selected':'')+'>'+e+'</option>').join('');
  const body=document.createElement('div');body.className='umodal';body.id='umodal';
  body.innerHTML='<div class="md card-md cr-modal">'
-  +'<div class="md-hd"><h3>'+(isNew?'Add environment':'Edit '+esc(name))+'</h3><p class="md-cs">Repo, Terraform dir, backend and IAM role. The runner assumes the role with STS — no static keys.</p></div>'
+  +'<div class="md-hd"><h3>'+(isNew?'Add environment':'Edit '+esc(name))+'</h3><p class="md-cs">Repo, Terraform dir, backend and IAM role. The runner assumes the role with STS, using the keys of the account connected under Integration.</p></div>'
   +'<div class="md-bd">'
   +(isNew?'<label>Name</label><select id="env-name">'+nameOpts+'</select>':'<p class="sub">Environment <b class="mono">'+esc(name)+'</b></p>')
   +'<label>Display name</label><input id="env-dn" value="'+esc(row&&row.displayName||'')+'" placeholder="Production">'
@@ -1941,7 +1941,7 @@ async function environmentsAdmin(){if(!isAdmin())return hd('Environments','Envir
  const [rows,missing]=await Promise.all([api('/environments'),api('/environments/missing').catch(()=>[])]);
  const accounts=[...new Set(rows.map(r=>r.awsAccountId))];
  const ok=rows.filter(r=>r.enabled&&!r.lastAssumeError).length;
- const html=hd('Environments','Environments <span>('+rows.length+')</span>','Configure repo, Terraform dir, backend, AWS account and IAM role per environment. The runner assumes the role with STS — static AWS keys are never stored.',
+ const html=hd('Environments','Environments <span>('+rows.length+')</span>','Configure repo, Terraform dir, backend, AWS account and IAM role per environment. The runner assumes the role with STS, using the encrypted keys of the account connected under Integration; no keys are stored per environment.',
   (missing.length?'<button class="b1" data-env="add">'+I('plus',16)+'Add environment</button>':'')+'<button class="b2" data-env="refresh">'+I('refresh',16)+'Refresh</button>')
   +heroCards('Environments')
   +kp([['Configured',rows.length],['Enabled',rows.filter(r=>r.enabled).length,'','',C[1]],['AWS accounts',accounts.length],['Assume healthy',ok,'Last STS probe','',ok===rows.length?C[1]:C[2]]])
@@ -2147,8 +2147,8 @@ const AWS_AMIS=[
 const EC2_TYPES=['t3.micro','t3.small','t3.medium','t3.large','t3.xlarge','t3.2xlarge','t3a.medium','t3a.large','m5.large','m5.xlarge','m6i.large','m6i.xlarge','c6i.large','c6i.xlarge','r5.large','r6i.large'];
 const IG_KINDS={
  server:{
-  id:'server',label:'Server',short:'Server',
-  blurb:'A new VM comes up for each plan, apply or destroy (AWS, GCP or Azure). When the run succeeds or fails, the instance is terminated.',
+  id:'server',label:'EC2',short:'EC2',
+  blurb:'A temporary EC2 instance runs one terraform plan or apply, then terminates when the run finishes.',
   cols:['Provider','Name','Region','AZ','Capacity','Instance type','Network','Status','Actions'],
   fields:[
    {id:'name',label:'Name of worker',req:true},
@@ -2163,7 +2163,7 @@ const IG_KINDS={
  },
  docker:{
   id:'docker',label:'Docker',short:'Docker',
-  blurb:'A new container starts for each terraform command, then is removed when the run finishes.',
+  blurb:'A temporary container runs one terraform plan or apply, then is removed when the run finishes.',
   cols:['Name','Host','Image','CPU','Memory','Storage','Status','Actions'],
   fields:[
    {id:'name',label:'Name of worker',ph:'e.g. terraform-docker-workers',req:true,span:true},
@@ -2180,8 +2180,8 @@ const IG_KINDS={
   ]
  },
  k8s:{
-  id:'k8s',label:'Kubernetes',short:'Kubernetes',
-  blurb:'A new pod is scheduled for each plan, apply or destroy, then deleted when the run succeeds or fails.',
+  id:'k8s',label:'EKS / Kubernetes',short:'EKS',
+  blurb:'A temporary pod (Job) runs one terraform plan or apply, then is deleted when the run finishes.',
   cols:['Name','Cluster','Namespace','Capacity','CPU','Memory','Storage','Status','Actions'],
   fields:[
    {id:'name',label:'Name of worker',ph:'e.g. terraform-k8s-workers',req:true,span:true},
@@ -2247,7 +2247,7 @@ function igRange(min,max,unit){
 function igTableRows(kind){
  const def=IG_KINDS[kind];
  const rows=igItems().filter(x=>igIsKind(x,kind));
- if(!rows.length)return [def.cols.map((_,i)=>i===def.cols.length-1?'html:<span class="sub">No worker yet — setup to isolate terraform</span>':'—')];
+ if(!rows.length)return [def.cols.map((_,i)=>i===def.cols.length-1?'html:<span class="sub">No worker yet — set up a temporary plan/apply worker</span>':'—')];
  return rows.map(r=>{
   const acts='html:'
    +'<button class="b2 sm" data-ig="edit" data-id="'+esc(r.id)+'">'+I('edit',14)+'Edit</button> '
@@ -2280,13 +2280,13 @@ function integrationAdmin(){
  const items=igItems();
  const on=igActive();
  const k=on&&(on.kind==='ec2'?'server':on.kind);
- const mode=on?(IG_KINDS[k]&&IG_KINDS[k].label)||k:'Local runner';
- return hd('Workers','Workers','Ephemeral agents for plan, apply and destroy. Only one worker is active at a time. If none is enabled, terraform runs on this Terraplan host — same as Jenkins when master and agent are the same.')
+ const mode=on?(IG_KINDS[k]&&IG_KINDS[k].label)||k:'Terraplan host';
+ return hd('Workers','Workers','Temporary EC2, Docker or EKS workers for each terraform plan or apply. Only one profile is active at a time. If none is enabled, terraform runs on the Terraplan host set up under Integration.')
   +heroCards('Workers')
   +kp([
-   ['Active worker',on?on.name:'This host',on?mode:'No worker enabled','',on?C[1]:C[5]],
-   ['Mode',mode,on?'Torn down after each run':'Master and worker are the same'],
-   ['Configs',items.length,'Server, Docker and Kubernetes'],
+   ['Active worker',on?on.name:'Terraplan host',on?mode:'No worker enabled','',on?C[1]:C[5]],
+   ['Mode',mode,on?'Torn down after each run':'Runs stay on the Terraplan host'],
+   ['Profiles',items.length,'EC2, Docker and EKS'],
    ['Last test',items.filter(x=>x.lastTestOk).length,'Successful probes']
   ])
   +igKindSection('server')+igKindSection('docker')+igKindSection('k8s');
@@ -2352,8 +2352,8 @@ function openIgServerModal(existing){
  const azSel=(existing&&existing.az?String(existing.az).split(',').map(s=>s.trim()).filter(Boolean):[]);
  const body=document.createElement('div');body.className='umodal';body.id='umodal';
  body.innerHTML='<div class="md card-md cr-modal ig-modal">'
-  +'<div class="md-hd"><h3>'+(existing?'Edit ':'Setup ')+'Server</h3>'
-  +'<p class="md-cs">A new VM starts for each terraform run, then terminates. Only one worker can be enabled at a time'
+  +'<div class="md-hd"><h3>'+(existing?'Edit ':'Setup ')+'EC2 worker</h3>'
+  +'<p class="md-cs">A temporary EC2 instance runs one terraform plan or apply, then terminates. Only one worker profile can be enabled at a time'
   +(on&&!(existing&&existing.enabled)?' — currently '+esc(on.name)+'.':'')+'.</p></div>'
   +'<div class="md-bd"><div class="ig-grid">'
   +'<div class="ig-span"><label>Cloud <span class="sub">required</span></label>'
@@ -2515,12 +2515,12 @@ function openIgServerModal(existing){
    const i=s.items.findIndex(x=>x.id===existing.id);
    if(i>=0)s.items[i]=Object.assign({},existing,row,{id:existing.id,kind:'server',enabled:!!existing.enabled});
   }else{
-   if(s.items.filter(x=>igIsKind(x,'server')).length>=1){toast('Only one Server worker at a time. Edit the existing one, or remove it first.');return}
+   if(s.items.filter(x=>igIsKind(x,'server')).length>=1){toast('Only one EC2 worker profile at a time. Edit the existing one, or remove it first.');return}
    s.items.push(Object.assign({id:'ig-'+Date.now(),enabled:false,lastTest:null,lastTestOk:false},row,{kind:'server'}));
   }
   igSave(s);
   closeUModal();
-  toast('Server worker saved. Enable it to use workers instead of this host.');
+  toast('EC2 worker saved. Enable it to run plan/apply on temporary instances.');
   if(window.__refreshIntegration)window.__refreshIntegration();
  };
 }
@@ -2534,8 +2534,8 @@ function openIgModal(kind,id){
  const body=document.createElement('div');body.className='umodal';body.id='umodal';
  const fields=def.fields.map(f=>'<div class="'+(f.span?'ig-span':'')+'"><label>'+esc(f.label)+(f.req?' <span class="sub">required</span>':'')+'</label>'+igFieldInput(f,existing&&existing[f.id])+'</div>').join('');
  body.innerHTML='<div class="md card-md cr-modal ig-modal">'
-  +'<div class="md-hd"><h3>'+(existing?'Edit ':'Setup ')+esc(def.label)+'</h3>'
-  +'<p class="md-cs">Workers use this shape, run terraform, then terminate. Only one worker can be enabled at a time'
+  +'<div class="md-hd"><h3>'+(existing?'Edit ':'Setup ')+esc(def.label)+' worker</h3>'
+  +'<p class="md-cs">A temporary worker runs one terraform plan or apply, then is torn down. Only one worker profile can be enabled at a time'
   +(on&&!(existing&&existing.enabled)?' — currently '+esc(on.name)+'.':'')+'.</p></div>'
   +'<div class="md-bd"><div class="ig-grid">'+fields+'</div><div id="ig-test-result"></div></div>'
   +'<div class="md-ft cr-modal-ft">'
@@ -2585,7 +2585,7 @@ function openIgModal(kind,id){
   }
   igSave(s);
   closeUModal();
-  toast(def.short+' worker saved. Enable it to use workers instead of this host.');
+  toast(def.short+' worker saved. Enable it to run plan/apply on temporary workers.');
   if(window.__refreshIntegration)window.__refreshIntegration();
  };
 }
@@ -2616,46 +2616,47 @@ const IC_POLICY={
  aws:{
   Version:'2012-10-17',
   Statement:[{
-   Sid:'TerraplanCreateEphemeralWorkers',
+   Sid:'TerraplanPlatformOnEc2',
    Effect:'Allow',
    Action:[
     'ec2:RunInstances','ec2:TerminateInstances','ec2:DescribeInstances','ec2:DescribeInstanceStatus',
     'ec2:DescribeImages','ec2:DescribeSubnets','ec2:DescribeVpcs','ec2:DescribeSecurityGroups',
-    'ec2:CreateSecurityGroup','ec2:DeleteSecurityGroup','ec2:AuthorizeSecurityGroupIngress','ec2:AuthorizeSecurityGroupEgress',
+    'ec2:CreateSecurityGroup','ec2:AuthorizeSecurityGroupIngress','ec2:AuthorizeSecurityGroupEgress',
     'ec2:CreateTags','ec2:DescribeAvailabilityZones',
     'iam:CreateRole','iam:GetRole','iam:PutRolePolicy','iam:AttachRolePolicy',
     'iam:CreateInstanceProfile','iam:GetInstanceProfile','iam:AddRoleToInstanceProfile','iam:PassRole',
-    'ssm:GetParameter','ssm:GetParameters','ssm:DescribeInstanceInformation','ssm:SendCommand','ssm:GetCommandInvocation'
+    'ssm:GetParameter','ssm:SendCommand','ssm:GetCommandInvocation'
    ],
    Resource:'*'
   }]
  },
  docker:{
   Version:'1',
-  Sid:'TerraplanDockerWorker',
-  Description:'Grant this Docker host / TLS client the APIs Terraplan uses to start a throwaway worker container.',
+  Sid:'TerraplanPlatformOnDocker',
+  Description:'Permissions to deploy and run the Terraplan app stack as containers on this Docker host.',
   Allow:[
-   'container:create','container:start','container:stop','container:kill','container:remove',
-   'container:inspect','container:logs','image:pull','network:connect','volume:create','volume:mount'
+   'container:create','container:start','container:stop','container:remove',
+   'container:inspect','container:logs','image:pull','network:connect','volume:create','volume:mount',
+   'compose:up','compose:down'
   ]
  },
  k8s:{
   apiVersion:'rbac.authorization.k8s.io/v1',
   kind:'ClusterRole',
-  metadata:{name:'terraplan-worker'},
+  metadata:{name:'terraplan-platform'},
   rules:[
-   {apiGroups:[''],resources:['pods','pods/log','pods/exec','pods/status'],verbs:['create','get','list','watch','delete']},
-   {apiGroups:[''],resources:['secrets','configmaps'],verbs:['get','list']},
-   {apiGroups:[''],resources:['events'],verbs:['list','watch']}
+   {apiGroups:['apps'],resources:['deployments','statefulsets'],verbs:['create','get','list','watch','update','patch','delete']},
+   {apiGroups:[''],resources:['pods','pods/log','services','secrets','configmaps','persistentvolumeclaims'],verbs:['create','get','list','watch','update','patch','delete']},
+   {apiGroups:[''],resources:['namespaces'],verbs:['get','list']}
   ]
  }
 };
 const IC_KINDS={
- aws:{id:'aws',label:'AWS',short:'AWS',blurb:'IAM user keys Terraplan uses to create and tear down Server workers. Attach the policy below to that user, then paste the access key here.',
+ aws:{id:'aws',label:'EC2',short:'EC2',blurb:'Host the Terraplan app on an EC2 instance.',
   cols:['Name','Access key','Region','Status','Actions']},
- docker:{id:'docker',label:'Docker',short:'Docker',blurb:'Daemon or TLS credentials Terraplan uses to start a worker container. Grant the JSON permissions on the host, then add the connection here.',
+ docker:{id:'docker',label:'Docker',short:'Docker',blurb:'Host the Terraplan app as containers on a Docker host in AWS.',
   cols:['Name','Host','User','Status','Actions']},
- k8s:{id:'k8s',label:'Kubernetes',short:'Kubernetes',blurb:'Cluster credentials Terraplan uses to schedule a worker pod. Bind the ClusterRole below to a service account, then paste the token or kubeconfig.',
+ k8s:{id:'k8s',label:'EKS',short:'EKS',blurb:'Host the Terraplan app as a Deployment or StatefulSet on EKS.',
   cols:['Name','API server','Namespace','Status','Actions']}
 };
 function icPolicyText(kind){return JSON.stringify(IC_POLICY[kind],null,2)}
@@ -2679,42 +2680,52 @@ function icRows(kind){
   return [name,r.apiServer||'—',r.namespace||'—',icStatus(r),acts];
  });
 }
-function icPolicyBox(kind){
- const title=kind==='aws'?'Required IAM policy':kind==='docker'?'Required Docker permissions':'Required ClusterRole';
- const hint=kind==='aws'?'Attach this policy to the IAM user, then paste that user’s access keys below.'
-  :kind==='docker'?'The Docker host / TLS client needs these APIs so Terraplan can create a worker container.'
-  :'Bind this ClusterRole to a service account, then paste the token or kubeconfig below.';
- return '<div class="in-policy">'
-  +'<div class="in-policy-hd"><b>'+esc(title)+'</b>'
+function icPolicyBox(kind,collapsed){
+ const title=kind==='aws'?'EC2 platform IAM policy':kind==='docker'?'Docker host permissions':'EKS platform ClusterRole';
+ const hint=kind==='aws'?'Attach this policy so Terraplan can provision and manage the EC2 host that runs the app.'
+  :kind==='docker'?'Grant these APIs on the Docker host that will run the Terraplan containers.'
+  :'Bind this ClusterRole so Terraplan can deploy its pods on EKS.';
+ return '<div class="in-policy cc-policy'+(collapsed===false?'':' collapsed')+'" data-cc-box="ic-'+esc(kind)+'">'
+  +'<div class="in-policy-hd">'
+  +'<button type="button" class="cc-policy-tog" data-cc="toggle-policy" aria-expanded="'+(collapsed===false?'true':'false')+'">'
+  +'<span class="cc-policy-chev" aria-hidden="true"></span><b>'+esc(title)+'</b></button>'
   +'<span class="in-copy-wrap"><button type="button" class="b2 sm" data-ic="copy" data-kind="'+esc(kind)+'">'+I('clip',14)+'Copy JSON</button><span class="cr-test-res" id="ic-copy-res-'+esc(kind)+'"></span></span></div>'
-  +'<p class="sub">'+esc(hint)+'</p>'
-  +'<pre class="in-policy-pre" id="ic-policy-'+esc(kind)+'">'+esc(icPolicyText(kind))+'</pre>'
+  +'<div class="cc-policy-body"><p class="sub">'+esc(hint)+'</p>'
+  +'<pre class="in-policy-pre" id="ic-policy-'+esc(kind)+'">'+esc(icPolicyText(kind))+'</pre></div>'
   +'</div>';
 }
-function icSection(kind){
+function icCredsAccordion(kind){
  const def=IC_KINDS[kind];
- return '<div class="ig-sec">'
-  +'<h2 class="sh2">'+esc(def.label)+'</h2>'
-  +'<p class="vdsc">'+esc(def.blurb)+'</p>'
-  +icPolicyBox(kind)
-  +'<div class="ig-toolbar"><button type="button" class="b1" data-ic="add" data-kind="'+esc(kind)+'">'+I('plus',16)+'Add '+esc(def.short)+' credentials</button></div>'
+ const rows=icStore()[kind]||[];
+ const n=rows.length;
+ return '<div class="in-policy cc-policy'+(n?'':' collapsed')+'" data-cc-box="ic-creds-'+esc(kind)+'">'
+  +'<div class="in-policy-hd">'
+  +'<button type="button" class="cc-policy-tog" data-cc="toggle-policy" aria-expanded="'+(n?'true':'false')+'">'
+  +'<span class="cc-policy-chev" aria-hidden="true"></span><b>'+esc(def.label)+' connection</b>'
+  +'<span class="cc-acc-count">'+(n?n+' saved':'None yet')+'</span></button>'
+  +'<button type="button" class="b1 sm" data-ic="add" data-kind="'+esc(kind)+'">'+I('plus',14)+'Add</button></div>'
+  +'<div class="cc-policy-body">'
+  +'<p class="sub">'+esc(def.blurb)+'</p>'
   +'<div class="tw" id="gt-ic-'+esc(kind)+'">'+tbl(def.cols,icRows(kind))+'</div>'
+  +'</div></div>';
+}
+function icAwsPlatformBlock(kind){
+ const def=IC_KINDS[kind];
+ const ico=kind==='aws'?'server':kind==='docker'?'docker':'k8s';
+ const steps=kind==='aws'
+  ?'<ol class="cc-setup-steps"><li>Provision an EC2 instance (or target an existing one) for the Terraplan app.</li><li>Install Terraplan on that host, including Postgres and Redis on the same server.</li><li>Start the Terraplan web, API and runner services.</li></ol>'
+  :kind==='docker'
+  ?'<ol class="cc-setup-steps"><li>Point at a Docker host in AWS that can pull the Terraplan images.</li><li>Deploy web, API, runner, Postgres and Redis with Compose or equivalent on that host.</li><li>This stack hosts the Terraplan app; temporary plan/apply workers are configured under Workers.</li></ol>'
+  :'<ol class="cc-setup-steps"><li>Connect the EKS API server and namespace for Terraplan.</li><li>Deploy Terraplan (web, API, runner) plus Postgres and Redis in that namespace.</li><li>Temporary plan/apply Jobs are configured under Workers.</li></ol>';
+ return '<div class="cc-deploy-card">'
+  +'<div class="cc-deploy-hd">'+igIco(ico,20)+'<b>'+esc(def.label)+'</b></div>'
+  +'<p class="sub">'+esc(def.blurb)+'</p>'
+  +steps
+  +icPolicyBox(kind)
+  +icCredsAccordion(kind)
   +'</div>';
 }
-function intCredsAdmin(){
- if(!isAdmin())return hd('Integration','Integration','Admin access required.');
- const s=icStore();
- const n=(s.aws.length+s.docker.length+s.k8s.length);
- return hd('Integration','Integration','Credentials Terraplan uses to talk to AWS, Docker and Kubernetes when it creates ephemeral workers. Secrets are stored encrypted and never shown in full.')
-  +heroCards('Integration')
-  +kp([
-   ['Profiles',n,'AWS, Docker and Kubernetes'],
-   ['AWS',s.aws.length,'IAM user keys'],
-   ['Docker',s.docker.length,'Daemon / TLS'],
-   ['Kubernetes',s.k8s.length,'Cluster tokens']
-  ])
-  +icSection('aws')+icSection('docker')+icSection('k8s');
-}
+function intCredsAdmin(){return cloudConnectAdmin()}
 function icCopyPolicy(kind,btn){
  const t=icPolicyText(kind);if(!t)return;
  const done=()=>{
@@ -2765,7 +2776,7 @@ function openIntCredModal(kind,existing){
  }
  body.innerHTML='<div class="md card-md cr-modal ig-modal">'
   +'<div class="md-hd"><h3>'+(existing?'Edit ':'Add ')+esc(def.label)+' credentials</h3>'
-  +'<p class="md-cs">Used only to create ephemeral workers. Secrets are never shown in full after save.</p></div>'
+  +'<p class="md-cs">Used to connect and manage the Terraplan platform host. Secrets are never shown in full after save.</p></div>'
   +'<div class="md-bd">'+fields+'<div id="ic-test-result"></div></div>'
   +'<div class="md-ft cr-modal-ft">'
   +'<button type="button" class="b2 cr-test-btn" id="utest">'+I('activity',14)+'Test</button>'
@@ -2848,6 +2859,572 @@ async function icRunTest(kind,id,btn){
  row.lastTest=new Date().toISOString();row.lastTestOk=true;icSave(s);
  setRes(true,'Credentials ok');
  if(btn)btn.disabled=false;
+}
+
+/* ── Integration (AWS / GCP / Azure / Docker / Kubernetes) ───────── */
+const CC_ROLE='terraplan-runner';
+const CC_USER='terraplan';
+function ccExtId(){
+ try{
+  let id=sessionStorage.getItem('tp-cc-ext-id');
+  if(!id){
+   const rand=(typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,''):String(Date.now())+Math.random().toString(16).slice(2);
+   id='terraplan-'+rand.slice(0,24);
+   sessionStorage.setItem('tp-cc-ext-id',id);
+  }
+  return id;
+ }catch(e){return 'terraplan-replace-me'}
+}
+function ccRegenExtId(){
+ try{
+  const rand=(typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,''):String(Date.now())+Math.random().toString(16).slice(2);
+  const id='terraplan-'+rand.slice(0,24);
+  sessionStorage.setItem('tp-cc-ext-id',id);
+  return id;
+ }catch(e){return ccExtId()}
+}
+function ccAwsCfg(){
+ const d={accountId:'',accessKey:'',secretKey:'',region:'us-east-1',userName:CC_USER,roleName:CC_ROLE,stateBucket:'',lockTable:'',provisioned:false,roleArn:'',principalArn:'',provisionedAt:null,externalId:''};
+ try{return Object.assign(d,JSON.parse(sessionStorage.getItem('tp-cc-aws')||'{}'))}catch(e){return d}
+}
+function ccSaveAwsCfg(cfg){try{sessionStorage.setItem('tp-cc-aws',JSON.stringify(cfg))}catch(e){}}
+/** Connected accounts are stored in Postgres by the API, so every admin sees the same list. */
+var CC_ACCOUNTS=[];
+var CC_ACCOUNTS_ERR='';
+function ccAccounts(){return CC_ACCOUNTS}
+async function ccLoadAccounts(){
+ try{
+  const rows=await api('/cloud-connect/aws/accounts');
+  CC_ACCOUNTS=Array.isArray(rows)?rows:[];
+  CC_ACCOUNTS_ERR='';
+ }catch(e){
+  CC_ACCOUNTS_ERR=e.message||'Could not load connected accounts';
+ }
+ return CC_ACCOUNTS;
+}
+function ccSetCloud(c){try{sessionStorage.setItem('tp-cc-cloud',c)}catch(e){}}
+function ccPendingBanner(){
+ try{return JSON.parse(sessionStorage.getItem('tp-cc-banner')||'null')}catch(e){return null}
+}
+function ccSetPendingBanner(info){
+ try{
+  if(!info)sessionStorage.removeItem('tp-cc-banner');
+  else sessionStorage.setItem('tp-cc-banner',JSON.stringify(info));
+ }catch(e){}
+}
+function ccAcctRaw(cfg){return String(cfg&&cfg.accountId||'').replace(/\D/g,'').slice(0,12)}
+function ccAcctValid(cfg){return ccAcctRaw(cfg).length===12}
+/** Account ID for ARNs in the IAM policy JSON. Uses YOUR_ACCOUNT_ID until a real 12-digit ID is entered. */
+function ccAcct(cfg){return ccAcctValid(cfg)?ccAcctRaw(cfg):'YOUR_ACCOUNT_ID'}
+function ccUserName(cfg){return String(cfg.userName||CC_USER).trim().replace(/[^A-Za-z0-9+=,.@_-]/g,'')||CC_USER}
+function ccRoleName(cfg){return CC_ROLE}
+function ccDefaultBucket(cfg){return 'terraplan-tfstate-'+(ccAcctValid(cfg)?ccAcctRaw(cfg):'YOUR_ACCOUNT_ID')}
+function ccDefaultLock(cfg){return 'terraplan-tflock'}
+function ccBucket(cfg){return String(cfg.stateBucket||'').trim()||ccDefaultBucket(cfg)}
+function ccLock(cfg){return String(cfg.lockTable||'').trim()||ccDefaultLock(cfg)}
+function ccRoleArn(cfg){return cfg.roleArn||('arn:aws:iam::'+ccAcct(cfg)+':role/'+ccRoleName(cfg))}
+function ccPrincipalArn(cfg){return cfg.principalArn||('arn:aws:iam::'+ccAcct(cfg)+':user/'+ccUserName(cfg))}
+/** IAM user policy — only what Terraplan needs to create, use and later delete the single runner role, state bucket and lock table. */
+function ccUserPolicy(cfg){
+ const acct=ccAcct(cfg);
+ const roleArn='arn:aws:iam::'+acct+':role/'+CC_ROLE;
+ const bucket=ccBucket(cfg);
+ const table=ccLock(cfg);
+ return {
+  Version:'2012-10-17',
+  Statement:[
+   {
+    Sid:'IdentityCheck',
+    Effect:'Allow',
+    Action:['sts:GetCallerIdentity'],
+    Resource:'*'
+   },
+   {
+    Sid:'ManageSingleTerraplanRole',
+    Effect:'Allow',
+    Action:[
+     'iam:CreateRole','iam:GetRole','iam:UpdateAssumeRolePolicy','iam:TagRole',
+     'iam:PutRolePolicy','iam:GetRolePolicy','iam:DeleteRolePolicy','iam:ListRolePolicies',
+     'iam:DeleteRole'
+    ],
+    Resource:roleArn
+   },
+   {
+    // The External ID is enforced by the role's trust policy, which keeps the ID it was created with.
+    Sid:'AssumeTerraplanRunner',
+    Effect:'Allow',
+    Action:['sts:AssumeRole'],
+    Resource:roleArn
+   },
+   {
+    Sid:'ManageTerraplanStateBucket',
+    Effect:'Allow',
+    Action:[
+     's3:CreateBucket','s3:PutBucketVersioning','s3:PutEncryptionConfiguration',
+     's3:PutBucketPublicAccessBlock','s3:PutBucketTagging','s3:GetBucketLocation',
+     's3:ListBucket','s3:GetBucketVersioning',
+     's3:ListBucketVersions','s3:DeleteBucket'
+    ],
+    Resource:'arn:aws:s3:::'+bucket
+   },
+   {
+    // Only used by "Delete resources" when you choose to delete the state files too.
+    Sid:'DeleteTerraplanStateFiles',
+    Effect:'Allow',
+    Action:['s3:DeleteObject','s3:DeleteObjectVersion'],
+    Resource:'arn:aws:s3:::'+bucket+'/*'
+   },
+   {
+    Sid:'ManageTerraplanLockTable',
+    Effect:'Allow',
+    Action:[
+     'dynamodb:CreateTable','dynamodb:DescribeTable','dynamodb:TagResource','dynamodb:ListTagsOfResource',
+     'dynamodb:DeleteTable'
+    ],
+    Resource:'arn:aws:dynamodb:*:'+acct+':table/'+table
+   }
+  ]
+ };
+}
+function ccUserPolicyText(cfg){return JSON.stringify(ccUserPolicy(cfg),null,2)}
+function ccStatusLine(cfg){
+ const n=ccAccounts().length;
+ if(cfg.accessKey&&cfg.secretKey)return '<span class="cc-status mut">Keys entered · ready to provision in AWS</span>';
+ if(n)return '<span class="cc-status mut">'+n+' connected · enter keys for another account</span>';
+ return '<span class="cc-status mut">Enter account ID and access keys</span>';
+}
+function ccField(id,label,opts){
+ const o=opts||{};
+ const val=o.value||'';
+ const filled=!!String(val).trim()||!!o.filled;
+ return '<div class="cc-field">'
+  +'<label for="'+esc(id)+'">'+esc(label)+'</label>'
+  +'<div class="cc-input-wrap'+(filled?' filled':'')+'">'
+  +'<input id="'+esc(id)+'"'+(o.type?' type="'+esc(o.type)+'"':'')
+  +' value="'+esc(val)+'"'
+  +(o.placeholder?' placeholder="'+esc(o.placeholder)+'"':'')
+  +(o.maxlength?' maxlength="'+o.maxlength+'"':'')
+  +(o.inputmode?' inputmode="'+esc(o.inputmode)+'"':'')
+  +' autocomplete="off" data-cc-req>'
+  +'<span class="cc-req" aria-hidden="true">*</span>'
+  +'</div></div>';
+}
+function ccConnectedAccountsHTML(){
+ const cols=['Account ID','Access key ID','Status','Role','Connected by','Connected','Actions'];
+ const accounts=ccAccounts();
+ if(CC_ACCOUNTS_ERR&&!accounts.length){
+  return '<div class="cc-accounts">'
+   +'<p class="cc-sec-label">Connected accounts</p>'
+   +'<div class="tw" id="gt-cc-accounts">'+tbl(cols,[['—','—','bad:Unavailable','—','—','—','html:<span class="sub">'+esc(CC_ACCOUNTS_ERR)+'</span>']])+'</div>'
+   +'</div>';
+ }
+ if(!accounts.length){
+  return '<div class="cc-accounts">'
+   +'<p class="cc-sec-label">Connected accounts</p>'
+   +'<div class="tw" id="gt-cc-accounts">'+tbl(cols,[['—','—','mut:None yet','—','—','—','html:<span class="sub">Connect below to list an account</span>']])+'</div>'
+   +'</div>';
+ }
+ const rows=accounts.map(a=>{
+  const acts='html:<span class="cc-row-acts">'
+   +'<button type="button" class="b2 sm" data-cc="clear" data-account="'+esc(a.accountId)+'">'+I('x',14)+'Disconnect</button>'
+   +'<button type="button" class="b2 sm" data-cc="destroy" data-account="'+esc(a.accountId)+'" style="color:var(--bad)">'+I('trash',14)+'Delete resources</button>'
+   +'</span>';
+  return [
+   a.accountId,
+   icMask(a.accessKeyId||''),
+   a.hasStoredKeys===false?'warn:Reconnect to store keys':'ok:Connected',
+   a.roleArn||('arn:aws:iam::'+a.accountId+':role/'+CC_ROLE),
+   a.connectedByEmail||'—',
+   a.updatedAt?ago(a.updatedAt):'—',
+   acts
+  ];
+ });
+ return '<div class="cc-accounts">'
+  +'<p class="cc-sec-label">Connected accounts <span class="cc-acc-count">'+accounts.length+'</span></p>'
+  +'<div class="tw" id="gt-cc-accounts">'+tbl(cols,rows)+'</div>'
+  +'</div>';
+}
+function ccBannerHTML(info){
+ if(!info)return '';
+ if(info.deleted){
+  return '<div id="cc-provision-banner" class="cc-banner cc-banner-info" role="status">'
+   +'<div class="cc-banner-hd"><b>Resources deleted · '+esc(info.accountId||'')+'</b><button type="button" class="b2 sm" data-cc="dismiss-banner" aria-label="Dismiss">Dismiss</button></div>'
+   +'<ul>'+(info.lines||[]).map(l=>'<li>'+esc(l.label)+' · <code>'+esc(l.name)+'</code> · '+esc(l.outcome)+'</li>').join('')+'</ul>'
+   +'<p class="sub">The account was removed from Terraplan. This notice fades automatically.</p>'
+   +'</div>';
+ }
+ const already=!!info.already;
+ return '<div id="cc-provision-banner" class="cc-banner'+(already?' cc-banner-info':'')+'" role="status">'
+  +'<div class="cc-banner-hd"><b>'+(already?'Already provisioned':'Resources created')+'</b><button type="button" class="b2 sm" data-cc="dismiss-banner" aria-label="Dismiss">Dismiss</button></div>'
+  +(already?'<p class="sub">Account <code>'+esc(info.accountId||'')+'</code> already has these resources. Nothing was changed in AWS.</p>':'')
+  +'<ul>'
+  +'<li>Runner role · <code>'+esc(info.roleArn||'')+'</code></li>'
+  +'<li>State bucket · <code>'+esc(info.stateBucket||'')+'</code></li>'
+  +'<li>Lock table · <code>'+esc(info.lockTable||'')+'</code></li>'
+  +'<li>External ID · <code>'+esc(info.externalId||'')+'</code></li>'
+  +'</ul>'
+  +'<p class="sub">Pin the role ARN and External ID under Environments. This notice fades automatically.</p>'
+  +'</div>';
+}
+function ccAwsPanel(hidden){
+ const cfg=ccAwsCfg();
+ const accounts=ccAccounts();
+ const banner=ccPendingBanner();
+ const bucket=ccBucket(cfg);
+ const lock=ccLock(cfg);
+ const secretFilled=!!cfg.secretKey;
+ return '<div class="cc-panel'+(hidden?' hide':'')+'" data-cc-panel="aws">'
+  +'<p class="vdsc cc-aws-lead">Create IAM user <code>'+esc(CC_USER)+'</code>, enter your AWS account ID first so the policy ARNs match your account, attach the policy below, then paste access keys. Terraplan creates IAM role <code>'+esc(CC_ROLE)+'</code>, the state bucket and lock table in that account. The keys are stored encrypted and used to assume that role for each run; the secret is never shown again. Add multiple accounts the same way.</p>'
+  +ccConnectedAccountsHTML()
+  +'<div id="cc-banner-slot">'+ccBannerHTML(banner)+'</div>'
+  +'<p class="cc-sec-label">'+(accounts.length?'Add account':'Connect AWS')+'</p>'
+  +'<div class="cc-form cc-form-account">'
+  +ccField('cc-account','AWS account ID',{value:cfg.accountId||'',placeholder:'123456789012',maxlength:12,inputmode:'numeric'})
+  +'</div>'
+  +'<div class="in-policy cc-policy collapsed" data-cc-box="user">'
+  +'<div class="in-policy-hd">'
+  +'<button type="button" class="cc-policy-tog" data-cc="toggle-policy" aria-expanded="false">'
+  +'<span class="cc-policy-chev" aria-hidden="true"></span><b>IAM user policy</b></button>'
+  +'<span class="in-copy-wrap"><button type="button" class="b2 sm" data-cc="copy" data-kind="user">'+I('clip',14)+'Copy JSON</button>'
+  +'<span class="cr-test-res" id="cc-copy-res-user"></span></span></div>'
+  +'<div class="cc-policy-body">'
+  +'<p class="sub">Attach to <code>'+esc(CC_USER)+'</code>. Resource ARNs use account <code id="cc-policy-acct">'+(ccAcctValid(cfg)?esc(ccAcctRaw(cfg)):'YOUR_ACCOUNT_ID')+'</code>'
+  +(ccAcctValid(cfg)?'':' — enter the 12-digit AWS account ID above first')
+  +'. Terraplan will create: role <code>'+esc(CC_ROLE)+'</code>, bucket <code id="cc-policy-bucket">'+esc(bucket)+'</code>, table <code id="cc-policy-lock">'+esc(lock)+'</code>. The policy also lets Terraplan delete these three later from Delete resources.</p>'
+  +'<pre class="in-policy-pre" id="cc-policy-user">'+esc(ccUserPolicyText(cfg))+'</pre>'
+  +'</div></div>'
+  +'<div class="cc-form">'
+  +ccField('cc-access','AWS access key ID',{value:cfg.accessKey||'',placeholder:'AKIA…'})
+  +ccField('cc-secret','AWS secret access key',{type:'password',value:'',placeholder:secretFilled?'••••••••••••••••':'wJalr…',filled:secretFilled})
+  +'</div>'
+  +'<div class="cc-actions">'
+  +'<div class="cc-actions-status">'+ccStatusLine(cfg)+'</div>'
+  +'<div class="cc-actions-btns">'
+  +'<button type="button" class="b1" data-cc="provision"'+(CC_BUSY?' disabled aria-busy="true"':'')+'>'+ccProvisionBtnInner()+'</button>'
+  +'</div></div>'
+  +'<div id="cc-provision-result" class="cc-prov-result'+(CC_BUSY?'':' hide')+'">'+(CC_BUSY?ccBusyHTML():'')+'</div>'
+  +'<div class="cc-worker-block">'
+  +'<p class="cc-sec-label">Terraplan setup on AWS</p>'
+  +icAwsPlatformBlock('aws')
+  +icAwsPlatformBlock('docker')
+  +icAwsPlatformBlock('k8s')
+  +'</div>'
+  +'</div>';
+}
+function ccSoonPanel(cloud,label,hidden){
+ return '<div class="cc-panel'+(hidden?' hide':'')+'" data-cc-panel="'+esc(cloud)+'">'
+  +'<div class="cc-soon">'
+  +igIco(cloud,36)
+  +'<h3>'+esc(label)+' — coming soon</h3>'
+  +'<p class="vdsc">Same pattern later: connect the cloud, provision the runner role and backend, then set up the Terraplan platform on '+esc(label)+' compute (VM, containers or managed Kubernetes).</p>'
+  +'</div></div>';
+}
+function ccCloud(){
+ try{
+  const v=sessionStorage.getItem('tp-cc-cloud')||'aws';
+  return ['aws','gcp','azure'].includes(v)?v:'aws';
+ }catch(e){return 'aws'}
+}
+async function cloudConnectAdmin(){
+ if(!isAdmin())return hd('Integration','Integration','Admin access required.');
+ await ccLoadAccounts();
+ const active=ccCloud();
+ const tips={
+  aws:'Connect AWS and set up the Terraplan platform on EC2, Docker or EKS.',
+  gcp:'Coming soon — connect GCP and host Terraplan on its compute.',
+  azure:'Coming soon — connect Azure and host Terraplan on its compute.'
+ };
+ const tabs=['aws','gcp','azure'].map(c=>{
+  const label=c==='aws'?'AWS':c==='gcp'?'GCP':'Azure';
+  const on=c===active;
+  const soon=c!=='aws';
+  return '<button type="button" class="cc-tab'+(on?' on':'')+(soon?' cc-tab-soon':'')+'" data-cc="tab" data-cloud="'+c+'" role="tab" aria-selected="'+(on?'true':'false')+'" title="'+esc(tips[c])+'">'
+   +igIco(c,22)+'<span>'+label+'</span>'
+   +(soon?'<span class="cc-soon-pill">Soon</span>':'')
+   +'</button>';
+ }).join('');
+ return hd('Integration','Integration','')
+  +'<div class="cc-tabs" role="tablist" aria-label="Cloud providers">'+tabs+'</div>'
+  +'<div class="cc-body">'
+  +ccAwsPanel(active!=='aws')
+  +ccSoonPanel('gcp','Google Cloud',active!=='gcp')
+  +ccSoonPanel('azure','Azure',active!=='azure')
+  +'</div>';
+}
+function ccReadForm(){
+ const v=id=>{const el=$(id);return el?String(el.value||'').trim():''};
+ const prev=ccAwsCfg();
+ const accountId=v('cc-account').replace(/\D/g,'').slice(0,12);
+ const accessKey=v('cc-access');
+ const secretTyped=v('cc-secret');
+ return Object.assign({},prev,{
+  accountId,
+  region:prev.region||'us-east-1',
+  accessKey:accessKey||prev.accessKey||'',
+  secretKey:secretTyped||prev.secretKey||'',
+  userName:CC_USER,
+  roleName:CC_ROLE
+ });
+}
+function ccSyncReqMarks(root){
+ (root||document).querySelectorAll('.cc-input-wrap').forEach(wrap=>{
+  const inp=wrap.querySelector('input[data-cc-req]');if(!inp)return;
+  const typed=!!String(inp.value||'').trim();
+  const secretKept=inp.id==='cc-secret'&&!typed&&!!ccAwsCfg().secretKey;
+  wrap.classList.toggle('filled',typed||secretKept);
+ });
+}
+function ccRefreshPolicies(){
+ const cfg=ccReadForm();
+ const preview=Object.assign({},ccAwsCfg(),{accountId:cfg.accountId});
+ const pre=$('cc-policy-user');if(pre)pre.textContent=ccUserPolicyText(preview);
+ const b=$('cc-policy-bucket');if(b)b.textContent=ccBucket(preview);
+ const t=$('cc-policy-lock');if(t)t.textContent=ccLock(preview);
+ const a=$('cc-policy-acct');
+ if(a){
+  const ok=ccAcctValid(preview);
+  a.textContent=ok?ccAcctRaw(preview):'YOUR_ACCOUNT_ID';
+  const sub=a.parentElement;
+  if(sub&&sub.classList.contains('sub')){
+   const note=sub.querySelector('.cc-acct-note');
+   if(!ok&&!note){
+    const span=document.createElement('span');span.className='cc-acct-note';span.textContent=' — enter the 12-digit AWS account ID above first';
+    a.insertAdjacentElement('afterend',span);
+   }else if(ok&&note)note.remove();
+  }
+ }
+ ccSyncReqMarks($('v-gen'));
+}
+function ccCopyText(text,resId,btn){
+ const done=()=>{
+  const el=resId&&document.getElementById(resId);
+  if(el){el.textContent='Copied';el.className='cr-test-res cr-test-res-ok';clearTimeout(el.__t);el.__t=setTimeout(()=>{if(el.textContent==='Copied')el.textContent=''},2500)}
+  else if(btn)btnNote(btn,'Copied',true);
+ };
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(text).then(done).catch(()=>{
+   const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done();
+  });
+ }else{
+  const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done();
+ }
+}
+/** Set while a provision request is in flight; survives repaints so the button stays locked. */
+var CC_BUSY=false;
+var CC_BUSY_ACCT='';
+function ccProvisionBtnInner(){
+ if(CC_BUSY)return '<span class="cc-spin" aria-hidden="true"></span> Provisioning…';
+ return I('zap',14)+' '+(ccAccounts().length?'Connect another account':'Connect &amp; provision');
+}
+function ccBusyHTML(){
+ return '<p class="sub">Checking account <code>'+esc(CC_BUSY_ACCT)+'</code> and creating role <code>'+esc(CC_ROLE)+'</code>, state bucket and lock table if they are missing… This can take up to a minute.</p>';
+}
+/** Lock or unlock the provision button and key inputs on whatever copy of the form is currently on screen. */
+function ccSetBusy(on,accountId){
+ CC_BUSY=!!on;
+ CC_BUSY_ACCT=on?String(accountId||''):'';
+ const btn=document.querySelector('[data-cc="provision"]');
+ if(btn){
+  btn.disabled=CC_BUSY;
+  if(CC_BUSY)btn.setAttribute('aria-busy','true');else btn.removeAttribute('aria-busy');
+  btn.innerHTML=ccProvisionBtnInner();
+ }
+ ['cc-account','cc-access','cc-secret'].forEach(id=>{const el=$(id);if(el)el.disabled=CC_BUSY});
+}
+async function ccProvision(){
+ if(CC_BUSY)return;
+ const cfg=ccReadForm();
+ if(!ccAcctValid(cfg)){toast('Enter a 12-digit AWS account ID');return}
+ if(!cfg.accessKey){toast('Enter the AWS access key ID');return}
+ if(!cfg.secretKey){toast('Enter the AWS secret access key');return}
+ const bucket=ccDefaultBucket(cfg);
+ const lock=ccDefaultLock(cfg);
+ const externalId=ccExtId();
+ ccSetBusy(true,cfg.accountId);
+ const res=$('cc-provision-result');
+ if(res){
+  res.classList.remove('hide');
+  res.innerHTML=ccBusyHTML();
+ }
+ try{
+  const result=await api('/cloud-connect/aws/provision',{
+   method:'POST',
+   body:JSON.stringify({
+    accessKeyId:cfg.accessKey,
+    secretAccessKey:cfg.secretKey,
+    accountId:cfg.accountId,
+    region:cfg.region||'us-east-1',
+    roleName:CC_ROLE,
+    stateBucket:bucket,
+    lockTable:lock,
+    externalId
+   })
+  });
+  // The API has already saved the account; the refresh below reloads the list from it.
+  const row={
+   accountId:result.accountId||cfg.accountId,
+   region:result.region||cfg.region||'us-east-1',
+   roleArn:result.roleArn,
+   stateBucket:result.stateBucket||bucket,
+   lockTable:result.lockTable||lock,
+   externalId:result.externalId||externalId
+  };
+  ccSetPendingBanner({
+   roleArn:row.roleArn,
+   stateBucket:row.stateBucket,
+   lockTable:row.lockTable,
+   externalId:row.externalId,
+   accountId:row.accountId,
+   already:!!result.alreadyProvisioned,
+   at:Date.now()
+  });
+  // Only retire this form's External ID if the role actually uses it.
+  if(row.externalId===externalId)ccRegenExtId();
+  ccSaveAwsCfg({accountId:'',accessKey:'',secretKey:'',region:row.region,userName:CC_USER,roleName:CC_ROLE,stateBucket:'',lockTable:'',provisioned:false,roleArn:'',principalArn:'',provisionedAt:null,externalId:''});
+  ccSetBusy(false);
+  toast((result.alreadyProvisioned?'Already provisioned · ':'Provisioned in AWS · ')+row.accountId);
+  if(window.__refreshCloudConnect)window.__refreshCloudConnect();
+ }catch(err){
+  ccSetBusy(false);
+  // Re-query: the page may have been repainted while the request was in flight.
+  const out=$('cc-provision-result');
+  if(out){
+   out.classList.remove('hide');
+   out.innerHTML='<p class="sub" style="color:var(--bad)">'+esc(err.message||'Provision failed')+'</p>';
+  }
+  toast(err.message||'Provision failed');
+ }
+}
+function ccDisconnect(accountId){
+ const id=String(accountId||'').trim();
+ if(!id){toast('No account selected');return}
+ openConfirmModal({title:'Disconnect AWS account',message:'Remove account '+id+' from Terraplan for everyone? The role, state bucket and lock table stay in AWS. Use "Delete resources" to remove those too.',confirmLabel:'Disconnect',confirmClass:'btn-danger',onConfirm:async()=>{
+  try{
+   await api('/cloud-connect/aws/accounts/'+encodeURIComponent(id),{method:'DELETE'});
+   const banner=ccPendingBanner();
+   if(banner&&banner.accountId===id)ccSetPendingBanner(null);
+   toast('Disconnected '+id);
+  }catch(err){toast(err.message||'Disconnect failed')}
+  if(window.__refreshCloudConnect)window.__refreshCloudConnect();
+ }});
+}
+function ccDestroyOutcomeLabel(o){
+ return o==='deleted'?'deleted':o==='kept_not_empty'?'kept, still contains state files':'not found, already gone';
+}
+/** Delete the role, lock table and state bucket in AWS with the account's stored keys, after a typed account-ID confirmation. */
+function openCcDestroyModal(accountId){
+ const a=ccAccounts().find(x=>x.accountId===String(accountId||''));
+ if(!a){toast('Account not found');return}
+ closeUModal();
+ const envs=Array.isArray(a.environments)?a.environments:[];
+ const stored=!!a.hasStoredKeys;
+ const body=document.createElement('div');body.className='umodal';body.id='umodal';
+ body.innerHTML='<div class="md card-md cr-modal ig-modal cc-del-modal">'
+  +'<div class="md-hd"><h3>Delete AWS resources</h3>'
+  +'<p class="md-cs">Permanently deletes what Terraplan created in account <b>'+esc(a.accountId)+'</b>, then removes the account from Terraplan. This cannot be undone.</p></div>'
+  +'<div class="md-bd">'
+  +'<ul class="cc-del-list">'
+  +'<li>Runner role · <code>'+esc(a.roleArn)+'</code></li>'
+  +'<li>Lock table · <code>'+esc(a.lockTable)+'</code></li>'
+  +'<li>State bucket · <code>'+esc(a.stateBucket)+'</code> · only if it is empty, unless you tick the box below</li>'
+  +'</ul>'
+  +(envs.length?'<p class="cc-del-warn">'+envs.length+' environment'+(envs.length===1?' uses':'s use')+' this role and will stop working: <b>'+esc(envs.join(', '))+'</b></p>':'')
+  +(stored?'':'<p class="cc-del-warn">No keys are stored for this account. Connect it again below, then delete.</p>')
+  +'<label class="cc-del-check"><input type="checkbox" id="cc-del-state"><span>Also delete every Terraform state file in the bucket. Infrastructure managed from that state will no longer be tracked.</span></label>'
+  +'<label>Type the account ID <b>'+esc(a.accountId)+'</b> to confirm</label>'
+  +'<input id="cc-del-confirm" inputmode="numeric" maxlength="12" placeholder="'+esc(a.accountId)+'" autocomplete="off">'
+  +'<div id="cc-del-result"></div>'
+  +'</div>'
+  +'<div class="md-ft cr-modal-ft">'
+  +'<div style="flex:1"></div>'
+  +'<button type="button" class="b2" id="ucancel">Cancel</button>'
+  +'<button type="button" class="b1 cc-del-go" id="cc-del-go" disabled>'+I('trash',14)+'Delete resources</button>'
+  +'</div></div>';
+ document.body.appendChild(body);
+ const q=sel=>body.querySelector(sel);
+ const val=sel=>String(q(sel).value||'').trim();
+ let busy=false;
+ const ready=()=>!busy&&stored&&val('#cc-del-confirm')===a.accountId;
+ const sync=()=>{q('#cc-del-go').disabled=!ready()};
+ const close=()=>{if(!busy)closeUModal()};
+ const setResult=msg=>{
+  const el=q('#cc-del-result');
+  el.className=msg?'cc-del-err':'';
+  el.textContent=msg||'';
+ };
+ q('#cc-del-confirm').addEventListener('input',sync);
+ q('#ucancel').onclick=close;
+ body.onclick=e=>{if(e.target===body)close()};
+ q('#cc-del-go').onclick=async()=>{
+  if(!ready())return;
+  busy=true;
+  const go=q('#cc-del-go');
+  go.disabled=true;go.innerHTML='<span class="cc-spin" aria-hidden="true"></span> Deleting…';
+  q('#ucancel').disabled=true;
+  body.querySelectorAll('.md-bd input').forEach(i=>{i.disabled=true});
+  setResult('');
+  try{
+   const r=await api('/cloud-connect/aws/accounts/'+encodeURIComponent(a.accountId)+'/destroy',{
+    method:'POST',
+    body:JSON.stringify({
+     confirmAccountId:val('#cc-del-confirm'),
+     deleteStateFiles:q('#cc-del-state').checked
+    })
+   });
+   busy=false;
+   closeUModal();
+   ccSetPendingBanner({
+    deleted:true,
+    accountId:a.accountId,
+    lines:[
+     {label:'Runner role',name:a.roleArn,outcome:ccDestroyOutcomeLabel(r.role)},
+     {label:'Lock table',name:a.lockTable,outcome:ccDestroyOutcomeLabel(r.lockTable)},
+     {label:'State bucket',name:a.stateBucket,outcome:ccDestroyOutcomeLabel(r.stateBucket)+(r.stateObjectsDeleted?' with '+r.stateObjectsDeleted+' state file version'+(r.stateObjectsDeleted===1?'':'s'):'')}
+    ],
+    at:Date.now()
+   });
+   toast(r.stateBucket==='kept_not_empty'?'Deleted role and lock table · state bucket kept':'Deleted resources · '+a.accountId);
+   if(window.__refreshCloudConnect)window.__refreshCloudConnect();
+  }catch(err){
+   busy=false;
+   go.innerHTML=I('trash',14)+'Delete resources';
+   q('#ucancel').disabled=false;
+   body.querySelectorAll('.md-bd input').forEach(i=>{i.disabled=false});
+   sync();
+   setResult(err.message||'Deleting resources failed');
+  }
+ };
+}
+function ccDismissBanner(){
+ ccSetPendingBanner(null);
+ const el=$('cc-provision-banner');
+ if(el){el.classList.add('cc-banner-out');setTimeout(()=>{const slot=$('cc-banner-slot');if(slot)slot.innerHTML=''},320)}
+}
+function ccArmBannerFade(){
+ const el=$('cc-provision-banner');if(!el)return;
+ clearTimeout(window.__ccBannerT);
+ window.__ccBannerT=setTimeout(()=>ccDismissBanner(),10000);
+}
+function wireCloudConnect(){
+ const root=$('v-gen');if(!root||!root.querySelector('.cc-tabs'))return;
+ ccSyncReqMarks(root);
+ root.querySelectorAll('#cc-account,#cc-access,#cc-secret').forEach(inp=>{
+  inp.addEventListener('input',()=>{ccSyncReqMarks(root);ccRefreshPolicies()});
+  inp.addEventListener('change',()=>{ccSyncReqMarks(root);ccRefreshPolicies()});
+  inp.disabled=CC_BUSY;
+ });
+ ccArmBannerFade();
+}
+function ccShowCloud(cloud){
+ ccSetCloud(cloud);
+ const root=$('v-gen');if(!root)return;
+ root.querySelectorAll('.cc-tab').forEach(b=>{
+  const on=b.getAttribute('data-cloud')===cloud;
+  b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));
+ });
+ root.querySelectorAll('[data-cc-panel]').forEach(p=>{
+  p.classList.toggle('hide',p.getAttribute('data-cc-panel')!==cloud);
+ });
 }
 
 /* ── Connect Repositories page ──────────────────────────────────── */
@@ -4305,10 +4882,12 @@ function go(n){if(n!=='Live locks'&&n!=='Dashboard')stopLockTick();window.__view
  if(n==='API tokens'){return go('Audit log')}
  if(n==='Overview'){return go('Dashboard')}
  if(n==='Environments'){return go('Variables')}
+ if(n==='Cloud Connect'){return go('Integration')}
  if(n==='All runs'||n==='Plans'||n==='Applies'||n==='Destroys'||n==='Queue'){return go('Terraform Plan')}
- const paint=async()=>{try{vg.innerHTML=n==='Dashboard'?home():n==='Live locks'?locks():n==='Terraform Automate'?terraformAutomate():n==='Connect Repositories'?await connectReposAdmin():n==='Integration'?intCredsAdmin():n==='Workers'?integrationAdmin():n==='Variables'?await variablesAdmin():n==='Environments'?await variablesAdmin():n==='Users'?await usersAdmin():n==='Notifications'?notificationsAdmin():n==='Audit log'?await auditAdmin():n==='Repositories'?await liveRepos():n==='Branches'?await liveBranches():n==='Pull requests'?await livePullRequests():gen(n,D[n]);
+ const paint=async()=>{try{vg.innerHTML=n==='Dashboard'?home():n==='Live locks'?locks():n==='Terraform Automate'?terraformAutomate():n==='Connect Repositories'?await connectReposAdmin():n==='Integration'?await cloudConnectAdmin():n==='Workers'?integrationAdmin():n==='Variables'?await variablesAdmin():n==='Environments'?await variablesAdmin():n==='Users'?await usersAdmin():n==='Notifications'?notificationsAdmin():n==='Audit log'?await auditAdmin():n==='Repositories'?await liveRepos():n==='Branches'?await liveBranches():n==='Pull requests'?await livePullRequests():gen(n,D[n]);
   wireAllPagers(vg);
   if(n==='Users'&&window.__wireUsersTable)window.__wireUsersTable();
+  if(n==='Integration')wireCloudConnect();
   if(n==='Connect Repositories'||n==='Workers'||n==='Integration'){
    vg.querySelectorAll('.tw').forEach(tw=>{
     if(tw.__pager)return;
@@ -4318,7 +4897,7 @@ function go(n){if(n!=='Live locks'&&n!=='Dashboard')stopLockTick();window.__view
   }
   const q=$('gq');if(q)q.oninput=()=>{const v=q.value.toLowerCase();const gt=$('gt');const pager=gt&&gt.__pager;if(pager)pager.setFilter(v);else if(gt)gt.querySelectorAll('tbody tr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(v)?'':'none')}}
   catch(err){vg.innerHTML=hd(n,esc(n),err.message);toast(err.message)}};
- window.__refreshUsers=()=>{if(n==='Users')paint()};window.__refreshBb=()=>{if(n==='Connect Repositories')paint()};window.__refreshEnvs=()=>{if(n==='Environments'||n==='Variables')paint()};window.__refreshVariables=()=>{if(n==='Variables')paint()};window.__refreshNotifications=()=>{if(n==='Notifications')paint()};window.__refreshAutomate=()=>{if(n==='Terraform Automate')paint()};window.__refreshIntegration=()=>{if(n==='Workers')paint()};window.__refreshIntCreds=()=>{if(n==='Integration')paint()};paint()}
+ window.__refreshUsers=()=>{if(n==='Users')paint()};window.__refreshBb=()=>{if(n==='Connect Repositories')paint()};window.__refreshEnvs=()=>{if(n==='Environments'||n==='Variables')paint()};window.__refreshVariables=()=>{if(n==='Variables')paint()};window.__refreshNotifications=()=>{if(n==='Notifications')paint()};window.__refreshAutomate=()=>{if(n==='Terraform Automate')paint()};window.__refreshIntegration=()=>{if(n==='Workers')paint()};window.__refreshIntCreds=()=>{if(n==='Integration')paint()};window.__refreshCloudConnect=()=>{if(n==='Integration')paint()};paint()}
 side.addEventListener('click',e=>{const a=e.target.closest('a[data-v]');if(a)go(a.dataset.v)});
 $('dash').addEventListener('click',async e=>{
  const rfBtn=e.target.closest('#rf');if(rfBtn){e.preventDefault();refreshRuns();return}
@@ -4341,7 +4920,7 @@ $('dash').addEventListener('click',async e=>{
   if(runBtn){const nr=$('nr');if(nr)nr.click();else toast('Open Run terraform from the header');return}
   return;
  }
- const b=e.target.closest('[data-t],[data-uact],[data-uact-bulk],[data-bb],[data-env],[data-va],[data-ig],[data-ic],[data-plan-pr],[data-cr],[data-cg-members],[data-cg-edit],[data-cg-remove],[data-role-edit],[data-role-remove],[data-nc-remove],[data-nc-edit],[data-nc-show],[data-at-play],[data-at-remove],[data-at-edit],[data-at-log]');if(!b)return;
+ const b=e.target.closest('[data-t],[data-uact],[data-uact-bulk],[data-bb],[data-env],[data-va],[data-ig],[data-ic],[data-cc],[data-plan-pr],[data-cr],[data-cg-members],[data-cg-edit],[data-cg-remove],[data-role-edit],[data-role-remove],[data-nc-remove],[data-nc-edit],[data-nc-show],[data-at-play],[data-at-remove],[data-at-edit],[data-at-log]');if(!b)return;
  if(b.dataset.t==='Export CSV'||b.id==='audit-export'){if(!isAdmin()){toast('Admin only');return}
   try{const res=await fetch(API+'/audit-logs/export?format=csv&limit=5000',{credentials:'same-origin'});
    if(!res.ok)throw new Error('Export failed ('+res.status+')');
@@ -4454,6 +5033,25 @@ $('dash').addEventListener('click',async e=>{
     try{await api('/users/'+encodeURIComponent(u.id)+'/status',{method:'PATCH',body:JSON.stringify({status:'disabled'})});toast(u.name+' disabled');if(window.__refreshUsers)window.__refreshUsers()}catch(err){toast(err.message)}}});
    return}
   return}
+ if(b.dataset.cc){if(!isAdmin()){toast('Admin only');return}
+  if(b.dataset.cc==='tab'){ccShowCloud(b.dataset.cloud||'aws');return}
+  if(b.dataset.cc==='toggle-policy'){
+   const box=b.closest('.cc-policy')||b.closest('[data-cc-box]');
+   if(!box)return;
+   const open=!box.classList.contains('collapsed');
+   box.classList.toggle('collapsed',open);
+   b.setAttribute('aria-expanded',String(!open));
+   return}
+  if(b.dataset.cc==='copy'){
+   ccRefreshPolicies();
+   const draft=Object.assign({},ccAwsCfg(),ccReadForm());
+   if(!ccAcctValid(draft)){toast('Enter your 12-digit AWS account ID first so policy ARNs are correct');return}
+   ccCopyText(ccUserPolicyText(draft),'cc-copy-res-user',b);return}
+  if(b.dataset.cc==='provision'){ccProvision();return}
+  if(b.dataset.cc==='dismiss-banner'){ccDismissBanner();return}
+  if(b.dataset.cc==='clear'){ccDisconnect(b.dataset.account);return}
+  if(b.dataset.cc==='destroy'){openCcDestroyModal(b.dataset.account);return}
+  return}
  if(b.dataset.ic){if(!isAdmin()){toast('Admin only');return}
   const kind=b.dataset.kind||'aws';
   if(b.dataset.ic==='copy'){icCopyPolicy(kind,b);return}
@@ -4463,7 +5061,7 @@ $('dash').addEventListener('click',async e=>{
   if(b.dataset.ic==='test'){icRunTest(kind,b.dataset.id,b);return}
   if(b.dataset.ic==='delete'){
    const row=(icStore()[kind]||[]).find(x=>x.id===b.dataset.id);
-   openConfirmModal({title:'Remove credentials',message:'Remove "'+((row&&row.name)||'this profile')+'"? Workers that depend on it will fail until you add keys again.',confirmLabel:'Remove',confirmClass:'btn-danger',onConfirm:()=>{
+   openConfirmModal({title:'Remove connection',message:'Remove "'+((row&&row.name)||'this profile')+'"? Terraplan setup that depends on it will need a new connection.',confirmLabel:'Remove',confirmClass:'btn-danger',onConfirm:()=>{
     const s=icStore();s[kind]=(s[kind]||[]).filter(x=>x.id!==b.dataset.id);icSave(s);
     toast('Credentials removed');if(window.__refreshIntCreds)window.__refreshIntCreds()}});
    return}
@@ -4482,7 +5080,7 @@ $('dash').addEventListener('click',async e=>{
    if(window.__refreshIntegration)window.__refreshIntegration();return}
   if(b.dataset.ig==='delete'){
    const row=igItems().find(x=>x.id===b.dataset.id);
-   openConfirmModal({title:'Remove worker',message:'Remove "'+((row&&row.name)||'this worker')+'"? Terraform will run on this host unless another worker is enabled.',confirmLabel:'Remove',confirmClass:'btn-danger',onConfirm:()=>{
+   openConfirmModal({title:'Remove worker',message:'Remove "'+((row&&row.name)||'this worker')+'"? Terraform will run on the Terraplan host unless another worker is enabled.',confirmLabel:'Remove',confirmClass:'btn-danger',onConfirm:()=>{
     const s=igStore();s.items=s.items.filter(x=>x.id!==b.dataset.id);igSave(s);
     toast('Worker removed');if(window.__refreshIntegration)window.__refreshIntegration()}});
    return}

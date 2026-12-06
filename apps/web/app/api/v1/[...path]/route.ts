@@ -17,6 +17,11 @@ function isSsePath(path: string[]): boolean {
   );
 }
 
+/** Cloud provisioning creates IAM/S3/DynamoDB resources and waits for the lock table to become active. */
+function isSlowPath(path: string[]): boolean {
+  return path[0] === 'cloud-connect';
+}
+
 // Proxies browser calls to the NestJS API so the API URL is a runtime setting
 // (not baked in at build time) and the browser never needs CORS.
 async function proxy(req: NextRequest, { params }: { params: { path: string[] } }) {
@@ -50,7 +55,7 @@ async function proxy(req: NextRequest, { params }: { params: { path: string[] } 
       // Keep OAuth 302s intact so the browser can leave for Bitbucket/Google.
       redirect: 'manual',
       // No short timeout for SSE — the stream stays open until the run finishes.
-      signal: sse ? undefined : AbortSignal.timeout(15_000),
+      signal: sse ? undefined : AbortSignal.timeout(isSlowPath(params.path) ? 180_000 : 15_000),
     });
 
     const outHeaders = new Headers();

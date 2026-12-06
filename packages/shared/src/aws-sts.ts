@@ -1,7 +1,10 @@
+import { decryptSecret, encryptSecret } from './crypto';
+
 /**
- * Assume an environment IAM role via STS. Uses the default AWS credential
- * chain of the caller (instance profile / task role / env) — never static
- * long-lived keys from the database.
+ * Assume an environment IAM role via STS. The call is signed with
+ * `credentials` when given (the connected account's IAM user keys, decrypted
+ * from the database just for this call); otherwise with the default AWS
+ * credential chain of the caller (instance profile / task role / env).
  */
 export interface AssumeRoleInput {
   roleArn: string;
@@ -10,6 +13,27 @@ export interface AssumeRoleInput {
   externalId?: string | null;
   /** Optional region for the STS endpoint (defaults to AWS_REGION / us-east-1). */
   region?: string;
+  /** Long-lived keys that make the AssumeRole call. Omit to use the host's own identity. */
+  credentials?: AwsStaticKeys | null;
+}
+
+export interface AwsStaticKeys {
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
+/** Seal IAM user keys for storage. `key` comes from `encryptionKeyFromSecret`. */
+export function sealAwsKeys(keys: AwsStaticKeys, key: Buffer): string {
+  return encryptSecret(
+    JSON.stringify({ accessKeyId: keys.accessKeyId, secretAccessKey: keys.secretAccessKey }),
+    key,
+  );
+}
+
+export function openAwsKeys(ciphertext: string, key: Buffer): AwsStaticKeys {
+  const raw = JSON.parse(decryptSecret(ciphertext, key)) as Partial<AwsStaticKeys>;
+  if (!raw.accessKeyId || !raw.secretAccessKey) throw new Error('Invalid stored AWS keys');
+  return { accessKeyId: raw.accessKeyId, secretAccessKey: raw.secretAccessKey };
 }
 
 export interface AssumedCredentials {
@@ -24,7 +48,17 @@ export async function assumeRole(input: AssumeRoleInput): Promise<AssumedCredent
   const { STSClient, AssumeRoleCommand } = await import('@aws-sdk/client-sts');
   const region =
     input.region || process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1';
-  const client = new STSClient({ region });
+  const client = new STSClient(
+    input.credentials
+      ? {
+          region,
+          credentials: {
+            accessKeyId: input.credentials.accessKeyId,
+            secretAccessKey: input.credentials.secretAccessKey,
+          },
+        }
+      : { region },
+  );
   const res = await client.send(
     new AssumeRoleCommand({
       RoleArn: input.roleArn,

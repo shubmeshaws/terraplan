@@ -24,6 +24,8 @@ import { RunsController } from './runs/runs.controller';
 import { RunsService } from './runs/runs.service';
 import { EnvironmentsController } from './environments/environments.controller';
 import { EnvironmentsService } from './environments/environments.service';
+import { CloudConnectController } from './cloud-connect/cloud-connect.controller';
+import { CloudConnectService } from './cloud-connect/cloud-connect.service';
 import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
 
@@ -38,6 +40,7 @@ import { UsersService } from './users/users.service';
     BitbucketController,
     BitbucketWebhookController,
     EnvironmentsController,
+    CloudConnectController,
   ],
   providers: [
     PrismaService,
@@ -58,6 +61,7 @@ import { UsersService } from './users/users.service';
     BitbucketService,
     BitbucketNotifyWorker,
     EnvironmentsService,
+    CloudConnectService,
   ],
 })
 export class AppModule {}

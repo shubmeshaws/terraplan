@@ -13,6 +13,7 @@ import {
   type ArtifactStoreConfig,
 } from '@terraplan/shared';
 import type { EnvironmentConfig, PrismaClient, Run } from '@terraplan/shared/db';
+import { loadAwsAccountKeys } from '@terraplan/shared/db';
 import { cloneRepository } from '../clone';
 import { resolveTerraformBinary } from '../terraform-bin';
 import type { ExecuteContext, Executor, ExecutionResult } from './types';
@@ -169,17 +170,30 @@ export class TerraformExecutor implements Executor {
         bin = this.opts.fallbackBin;
       }
 
-      emit(
-        `# assuming role ${cfg.roleArn} (account ${cfg.awsAccountId}, session ${cfg.sessionDurationSeconds}s)\n`,
-      );
       let awsEnv: Record<string, string>;
       try {
+        // Keys of the account connected under Integration sign the AssumeRole
+        // call; without them the runner host's own AWS identity is used.
+        const account = await loadAwsAccountKeys(
+          this.prisma,
+          cfg.awsAccountId,
+          this.opts.encryptionKeyMaterial,
+        );
+        if (account) {
+          track(account.keys.accessKeyId);
+          track(account.keys.secretAccessKey);
+        }
+        emit(
+          `# assuming role ${cfg.roleArn} (account ${cfg.awsAccountId}, session ${cfg.sessionDurationSeconds}s, ${account ? 'connected account keys' : 'runner host credentials'})\n`,
+        );
         const creds = await assumeRole({
           roleArn: cfg.roleArn,
           sessionName: `terraplan-${run.environment}-${run.id.slice(-8)}`,
           durationSeconds: cfg.sessionDurationSeconds,
-          externalId: cfg.externalId,
+          externalId:
+            cfg.externalId || (account?.roleArn === cfg.roleArn ? account.externalId : null),
           region: (cfg.backendConfig as { region?: string } | null)?.region,
+          credentials: account?.keys,
         });
         awsEnv = credentialsToEnv(creds);
         track(creds.accessKeyId);

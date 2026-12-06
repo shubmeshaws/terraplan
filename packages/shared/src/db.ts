@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import type { AuditLog, EnvironmentLock, Role, RoleAssignment, Run, User } from '@prisma/client';
+import { openAwsKeys, type AwsStaticKeys } from './aws-sts';
+import { encryptionKeyFromSecret } from './crypto';
 import type { EnvironmentLockDto, RunDto, WaitingRunDto } from './domain';
 import type { AuditLogDto, RoleAssignmentDto, RoleName, SessionUser, UserDto } from './rbac';
 import { highestRole, permissionMap } from './rbac';
@@ -7,6 +9,7 @@ import { highestRole, permissionMap } from './rbac';
 export { Prisma, PrismaClient } from '@prisma/client';
 export type {
   AuditLog,
+  CloudAccount,
   EnvironmentConfig,
   EnvironmentLock,
   Role,
@@ -14,6 +17,42 @@ export type {
   Run,
   User,
 } from '@prisma/client';
+
+export interface AwsAccountKeys {
+  keys: AwsStaticKeys;
+  /** External ID the account's provisioned role trusts. */
+  externalId: string;
+  /** The role Terraplan provisioned in that account. */
+  roleArn: string;
+}
+
+/**
+ * Stored IAM user keys for an AWS account connected under Admin → Integration,
+ * used to sign AssumeRole calls. Returns null when the account is not connected
+ * or was connected before keys were stored, so callers fall back to the host's
+ * own credentials.
+ */
+export async function loadAwsAccountKeys(
+  prisma: PrismaClient,
+  awsAccountId: string,
+  keyMaterial: string,
+): Promise<AwsAccountKeys | null> {
+  const row = await prisma.cloudAccount.findUnique({
+    where: { provider_accountId: { provider: 'aws', accountId: awsAccountId } },
+  });
+  if (!row?.credentialsCiphertext) return null;
+  try {
+    return {
+      keys: openAwsKeys(row.credentialsCiphertext, encryptionKeyFromSecret(keyMaterial)),
+      externalId: row.externalId,
+      roleArn: row.roleArn,
+    };
+  } catch {
+    throw new Error(
+      `Stored keys for AWS account ${awsAccountId} could not be decrypted. If CREDENTIALS_ENCRYPTION_KEY or SESSION_SECRET changed, reconnect the account under Admin → Integration.`,
+    );
+  }
+}
 
 export function createPrismaClient() {
   return new PrismaClient({

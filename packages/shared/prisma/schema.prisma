@@ -210,8 +210,36 @@ model AuditLog {
   @@index([action])
 }
 
+/// Cloud account connected through Admin → Integration. Records which backend
+/// resources Terraplan provisioned there so every admin sees the same list.
+/// The connecting IAM user's keys are kept as AES-GCM ciphertext (never
+/// plaintext) so the runner can assume the role for each run.
+model CloudAccount {
+  id               String   @id @default(cuid())
+  provider         String   @default("aws")
+  accountId        String
+  region           String
+  /// IAM access key ID used to connect (an identifier, not a secret).
+  accessKeyId      String
+  /// Encrypted JSON `{accessKeyId, secretAccessKey}`. Null for accounts connected before keys were stored.
+  credentialsCiphertext String?
+  principalArn     String?
+  roleName         String
+  roleArn          String
+  stateBucket      String
+  lockTable        String
+  externalId       String
+  connectedById    String?
+  connectedByEmail String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([provider, accountId])
+}
+
 /// Per-environment Terraform + AWS config. Runner assumes roleArn via STS
-/// (short-lived creds). Static AWS access keys are never stored.
+/// (short-lived creds). No keys are stored here; when awsAccountId matches a
+/// connected CloudAccount, that account's stored keys make the AssumeRole call.
 model EnvironmentConfig {
   id                     String      @id @default(cuid())
   /// Logical env name — must match Run.environment / EnvironmentLock.

@@ -7,6 +7,7 @@ export * from './bitbucket';
 export * from './bitbucket-client';
 export * from './environments';
 export * from './aws-sts';
+export * from './aws-cloud-connect';
 export * from './redact';
 export * from './log-bus';
 export * from './artifacts';

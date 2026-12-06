@@ -12,7 +12,9 @@ import type {
 } from '@terraplan/shared';
 import { assumeRole, ENVIRONMENTS } from '@terraplan/shared';
 import type { EnvironmentConfig, Prisma } from '@terraplan/shared/db';
+import { loadAwsAccountKeys } from '@terraplan/shared/db';
 import { AuditService } from '../audit/audit.service';
+import { env } from '../env';
 import { PrismaService } from '../infra/prisma.service';
 
 @Injectable()
@@ -92,7 +94,7 @@ export class EnvironmentsService {
     return { ok: true };
   }
 
-  /** Probe STS AssumeRole using the API host credential chain (no stored keys). */
+  /** Probe STS AssumeRole with the connected account's stored keys, or the API host credential chain. */
   async testAssume(
     actor: SessionUser,
     name: Environment,
@@ -103,12 +105,20 @@ export class EnvironmentsService {
     if (!row.enabled) throw new BadRequestException(`Environment ${name} is disabled`);
 
     try {
+      // Same credential choice as the runner: connected account keys, else host identity.
+      const account = await loadAwsAccountKeys(
+        this.prisma,
+        row.awsAccountId,
+        env.CREDENTIALS_ENCRYPTION_KEY || env.SESSION_SECRET,
+      );
       const creds = await assumeRole({
         roleArn: row.roleArn,
         sessionName: `terraplan-test-${name}-${actor.id.slice(-6)}`,
         durationSeconds: Math.min(900, row.sessionDurationSeconds),
-        externalId: row.externalId,
+        externalId:
+          row.externalId || (account?.roleArn === row.roleArn ? account.externalId : null),
         region: (row.backendConfig as { region?: string } | null)?.region,
+        credentials: account?.keys,
       });
       await this.prisma.environmentConfig.update({
         where: { id: row.id },
