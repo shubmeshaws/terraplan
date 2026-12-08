@@ -27,7 +27,7 @@ export interface AwsAccountKeys {
 }
 
 /**
- * Stored IAM user keys for an AWS account connected under Admin → Integration,
+ * Stored IAM user keys for an AWS account connected under Admin → Cloud Integration,
  * used to sign AssumeRole calls. Returns null when the account is not connected
  * or was connected before keys were stored, so callers fall back to the host's
  * own credentials.
@@ -49,7 +49,7 @@ export async function loadAwsAccountKeys(
     };
   } catch {
     throw new Error(
-      `Stored keys for AWS account ${awsAccountId} could not be decrypted. If CREDENTIALS_ENCRYPTION_KEY or SESSION_SECRET changed, reconnect the account under Admin → Integration.`,
+      `Stored keys for AWS account ${awsAccountId} could not be decrypted. If CREDENTIALS_ENCRYPTION_KEY or SESSION_SECRET changed, reconnect the account under Admin → Cloud Integration.`,
     );
   }
 }

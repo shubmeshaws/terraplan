@@ -186,7 +186,7 @@ export class CloudConnectService {
       let message = err instanceof Error ? err.message : 'Deleting AWS resources failed';
       // Accounts connected with the older, create-only policy lack the delete permissions.
       if (/AccessDenied|not authorized|UnauthorizedOperation/i.test(message)) {
-        message += ` The IAM user for this account is missing delete permissions. Under Admin → Integration enter account ID ${accountId}, copy the IAM user policy, replace the user's policy in AWS with it, then try again.`;
+        message += ` The IAM user for this account is missing delete permissions. Under Admin → Cloud Integration enter account ID ${accountId}, copy the IAM user policy, replace the user's policy in AWS with it, then try again.`;
       }
       this.log.warn(`Deleting AWS resources failed for ${accountId}: ${message}`);
       await audit({ error: message }, 'failure');
@@ -194,18 +194,18 @@ export class CloudConnectService {
     }
   }
 
-  /** The account's stored keys; the IAM user policy from Integration already allows the deletes. */
+  /** The account's stored keys; the IAM user policy from Cloud Integration already allows the deletes. */
   private storedKeys(row: CloudAccount): AwsStaticKeys {
     if (!row.credentialsCiphertext) {
       throw new Error(
-        'No keys are stored for this account. Connect it again under Admin → Integration, then delete.',
+        'No keys are stored for this account. Connect it again under Admin → Cloud Integration, then delete.',
       );
     }
     try {
       return openAwsKeys(row.credentialsCiphertext, credentialsKey());
     } catch {
       throw new Error(
-        'The stored keys could not be decrypted. Connect the account again under Admin → Integration, then delete.',
+        'The stored keys could not be decrypted. Connect the account again under Admin → Cloud Integration, then delete.',
       );
     }
   }

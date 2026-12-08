@@ -210,7 +210,7 @@ model AuditLog {
   @@index([action])
 }
 
-/// Cloud account connected through Admin → Integration. Records which backend
+/// Cloud account connected through Admin → Cloud Integration. Records which backend
 /// resources Terraplan provisioned there so every admin sees the same list.
 /// The connecting IAM user's keys are kept as AES-GCM ciphertext (never
 /// plaintext) so the runner can assume the role for each run.

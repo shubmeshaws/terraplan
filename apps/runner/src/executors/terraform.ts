@@ -172,7 +172,7 @@ export class TerraformExecutor implements Executor {
 
       let awsEnv: Record<string, string>;
       try {
-        // Keys of the account connected under Integration sign the AssumeRole
+        // Keys of the account connected under Cloud Integration sign the AssumeRole
         // call; without them the runner host's own AWS identity is used.
         const account = await loadAwsAccountKeys(
           this.prisma,
